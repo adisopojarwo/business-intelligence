@@ -48,16 +48,20 @@ async function api(pathPart, tries = 3) {
   }
 }
 
-/** Kode wilayah dari label vervar BPS. */
-function regionCode(label) {
+/** Kode wilayah dari label vervar BPS. `extra` = [[regex, kode], ...] dari konfigurasi. */
+function regionCode(label, extra = []) {
   const l = norm(label);
+  for (const [re, code] of extra) if (new RegExp(re, 'i').test(l)) return code;
   if (l.includes('indonesia')) return '0000';
-  if (l.includes('kulon')) return '3401';
-  if (l.includes('bantul')) return '3402';
-  if (l.includes('gunung')) return '3403';
-  if (l.includes('sleman')) return '3404';
-  if (l.includes('yogya') && l.includes('kota')) return '3471';
-  if (l.includes('yogya')) return '3400';
+  if (/kulon\s?progo/.test(l)) return '3401';
+  if (/\bbantul\b/.test(l)) return '3402';
+  if (/gunung\s?kidul/.test(l)) return '3403';
+  if (/\bsleman\b/.test(l)) return '3404';
+  if (l.includes('yogya')) {
+    if (l.includes('kota')) return '3471';
+    if (/^d\.?\s?i\b|^di |daerah istimewa/.test(l)) return '3400';
+    return '3471'; // label "Yogyakarta" tanpa awalan = kota (mis. tabel PDRB kab/kota)
+  }
   return null;
 }
 
@@ -97,24 +101,28 @@ async function searchVars(domain, ind) {
 }
 
 // ---------- ambil & urai data dinamis ----------
-async function fetchVar(domain, varId, ind, years) {
-  const th = await api(`list/model/th/lang/ind/domain/${domain}/var/${varId}`);
-  const thRows = (Array.isArray(th.data?.[1]) ? th.data[1] : [])
+async function fetchVar(domain, varId, opt, years) {
+  // daftar tahun dari API dipaginasi: kumpulkan semua halaman
+  const thAll = [];
+  for (let page = 1, pages = 1; page <= pages && page <= 10; page++) {
+    const th = await api(`list/model/th/lang/ind/domain/${domain}/var/${varId}/page/${page}`);
+    pages = th.data?.[0]?.pages ?? 1;
+    if (Array.isArray(th.data?.[1])) thAll.push(...th.data[1]);
+  }
+  const thRows = thAll
     .map((r) => ({ id: r.th_id, year: Number(r.th) }))
-    .filter((r) => Number.isFinite(r.year))
+    .filter((r) => Number.isFinite(r.year) && r.year <= new Date().getFullYear())
     .sort((a, b) => a.year - b.year)
     .slice(-years);
 
+  // API membatasi maksimal 3 tahun per permintaan
   const responses = [];
-  try {
-    responses.push(await api(`list/model/data/lang/ind/domain/${domain}/var/${varId}/th/${thRows.map((r) => r.id).join(';')}`));
-  } catch {
-    for (const r of thRows) {
-      try { responses.push(await api(`list/model/data/lang/ind/domain/${domain}/var/${varId}/th/${r.id}`)); } catch { /* lewati tahun ini */ }
-      await sleep(250);
-    }
+  for (let i = 0; i < thRows.length; i += 3) {
+    const ids = thRows.slice(i, i + 3).map((r) => r.id).join(';');
+    try { responses.push(await api(`list/model/data/lang/ind/domain/${domain}/var/${varId}/th/${ids}`)); } catch (e) { console.warn(`\n  (th ${ids}: ${e.message})`); }
+    await sleep(250);
   }
-
+  const ind = opt;
   const series = {};
   let unit = '';
   let periodLabel = '';
@@ -126,21 +134,18 @@ async function fetchVar(domain, varId, ind, years) {
     const turtahun = pick(d.turtahun, ind.period);
     periodLabel ||= turtahun?.label ?? '';
     for (const vv of d.vervar ?? []) {
-      const code = regionCode(vv.label);
+      const code = regionCode(vv.label, ind.vervarMap);
       if (!code) continue;
+      if (domain === '0000' && code !== '0000' && code !== '3400') continue; // tabel nasional: hanya Indonesia & DIY
       for (const t of d.tahun ?? []) {
         const k = `${vv.val}${v?.val ?? varId}${turvar?.val ?? 0}${t.val}${turtahun?.val ?? 0}`;
         let val = toNum(d.datacontent[k]);
+        if (val != null && ind.multiply) val *= ind.multiply;
         if (val == null) continue;
         series[code] ??= {};
         series[code][String(t.label).match(/\d{4}/)?.[0] ?? t.label] = val;
       }
     }
-  }
-  if (ind.toMillion) {
-    const u = norm(unit);
-    const f = u.includes('juta') ? 1 : u.includes('ribu') ? 1e-3 : 1e-6;
-    for (const s of Object.values(series)) for (const y in s) s[y] = +(s[y] * f).toFixed(2);
   }
   return { series, unit, periodLabel };
 }
@@ -164,9 +169,9 @@ async function main() {
   for (const ind of cfg.indicators) {
     process.stdout.write(`• ${ind.title} … `);
     try {
-      const entry = { title: ind.title, unit: ind.unit, direction: ind.direction, series: {}, sources: [] };
-      const targets = [{ domain, varId: ind.varId }];
-      if (ind.national) targets.push({ domain: '0000', varId: ind.nationalVarId });
+      const entry = { title: ind.title, unit: ind.unit, direction: ind.direction, period: ind.periodLabel, series: {}, sources: [] };
+      const targets = [{ domain, varId: ind.varId, opt: ind }];
+      if (ind.national) targets.push({ domain: '0000', varId: ind.nationalVarId, opt: { ...ind, ...(ind.nationalOptions ?? {}) } });
 
       for (const t of targets) {
         let varId = t.varId;
@@ -176,12 +181,12 @@ async function main() {
           varId ||= cands[0]?.varId;
         }
         if (CATALOG_ONLY || !varId) continue;
-        const { series, unit, periodLabel } = await fetchVar(t.domain, varId, ind, cfg.years ?? 7);
+        const { series, unit, periodLabel } = await fetchVar(t.domain, varId, t.opt, cfg.years ?? 7);
         for (const [code, s] of Object.entries(series)) {
           // data domain DIY diutamakan untuk wilayah DIY; domain nasional hanya mengisi yang kosong
           entry.series[code] = t.domain === domain ? { ...(entry.series[code] ?? {}), ...s } : { ...s, ...(entry.series[code] ?? {}) };
         }
-        entry.period ||= periodLabel;
+        entry.period ||= ind.periodLabel ?? periodLabel;
         entry.sources.push({ domain: t.domain, varId, unit });
         await sleep(300);
       }
@@ -197,6 +202,24 @@ async function main() {
     await writeFile(path.join(ROOT, 'data/bps-catalog.json'), JSON.stringify(catalog, null, 2));
     console.log('✔ Kandidat variabel ditulis ke data/bps-catalog.json');
     return;
+  }
+  // Indikator turunan: nilai (miliar Rp) dibagi penduduk (jiwa) -> juta Rp per kapita
+  for (const ind of cfg.indicators.filter((i) => i.perCapitaOf)) {
+    const e = out.indicators[ind.key], pop = out.indicators[ind.perCapitaOf];
+    if (!e || !pop) continue;
+    const s = e.series;
+    if (!s['3400']) { // total provinsi = jumlah kabupaten/kota
+      const kab = ['3401', '3402', '3403', '3404', '3471'];
+      const yrs = Object.keys(s['3401'] ?? {}).filter((y) => kab.every((c) => s[c]?.[y] != null));
+      s['3400'] = Object.fromEntries(yrs.map((y) => [y, kab.reduce((a, c) => a + s[c][y], 0)]));
+    }
+    for (const [code, ys] of Object.entries(s)) {
+      for (const y of Object.keys(ys)) {
+        const p = pop.series[code]?.[y];
+        if (p) ys[y] = +((ys[y] * 1e9) / p / 1e6).toFixed(2); else delete ys[y];
+      }
+    }
+    e.unit = ind.unit;
   }
   const ok = Object.values(out.indicators).filter((i) => Object.keys(i.series).length).length;
   if (!ok) {

@@ -25,15 +25,17 @@ Fitur lain: filter **Sorot wilayah** (menyorot satu kabupaten/kota di semua graf
 ```bash
 npm install
 cp .env.example .env      # isi BPS_API_KEY dari https://webapi.bps.go.id/developer/
-npm run sync              # tarik data resmi → public/data/bps-diy.json
+npm run sync              # perbarui data resmi → public/data/bps-diy.json
 npm run dev               # buka http://localhost:5173
 ```
 
-Jika `bps-diy.json` belum ada, dashboard memakai `public/data/sample.json`, yaitu **data contoh** berupa perkiraan dari publikasi BPS. Sidebar menampilkan label "Data contoh" selama data contoh yang dipakai. Jangan kutip angka ini sebelum sinkronisasi dijalankan.
+`public/data/bps-diy.json` sudah berisi data resmi BPS hasil sinkronisasi 15 Desember 2026 (data sampai 2025/2026). Jika berkas itu dihapus, dashboard memakai `public/data/sample.json`, yaitu **data contoh** berupa perkiraan dari publikasi BPS. Sidebar menampilkan label "Data contoh" selama data contoh yang dipakai. Jangan kutip angka ini sebelum sinkronisasi dijalankan.
 
 ## Cara kerja sinkronisasi BPS
 
-- `config/indicators.json` mendaftar indikator. Skrip mencari variabel lewat **kata kunci** di domain `3400` (DIY) dan `0000` (nasional, sebagai pembanding), lalu memilih rincian (turvar) dan periode (mis. *Maret*, *Agustus*) dengan regex.
+- API BPS membatasi `th` maksimal 3 tahun per permintaan dan memaginasi daftar tahun; skrip menangani keduanya.
+- PDRB per kapita tidak tersedia sebagai tabel tersendiri, jadi dihitung dari PDRB ADHB tahunan (var 549) dibagi proyeksi penduduk (var 367).
+- `config/indicators.json` mendaftar indikator beserta `varId` yang sudah diverifikasi. Skrip mencari variabel lewat **kata kunci** di domain `3400` (DIY) dan `0000` (nasional, sebagai pembanding), lalu memilih rincian (turvar) dan periode (mis. *Maret*, *Agustus*) dengan regex.
 - Kunci API **hanya dipakai di Node**, tidak pernah dikirim ke browser.
 - Jika variabel yang dipilih otomatis kurang tepat, jalankan `npm run sync:catalog`, buka `data/bps-catalog.json`, lalu isi `varId` / `nationalVarId` di `config/indicators.json`.
 - `.github/workflows/sync-bps.yml` menyinkronkan data otomatis setiap bulan. Tambahkan secret repo `BPS_API_KEY` agar workflow ini berjalan.

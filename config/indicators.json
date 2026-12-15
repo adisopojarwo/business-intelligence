@@ -1,19 +1,18 @@
 {
-  "_petunjuk": "Daftar indikator yang ditarik dari Web API BPS. Skrip mencari variabel lewat 'keyword' di domain DIY (3400). Bila hasil pencarian kurang tepat, jalankan `npm run sync:catalog`, lihat data/bps-catalog.json, lalu isi 'varId' (DIY) dan/atau 'nationalVarId' (domain 0000) secara manual.",
+  "_petunjuk": "ID variabel sudah diverifikasi ke Web API BPS (Desember 2026). Bila BPS mengganti tabel, kosongkan varId agar skrip mencari lewat 'keyword', atau jalankan `npm run sync:catalog` lalu lihat data/bps-catalog.json.",
   "domain": "3400",
   "years": 7,
   "indicators": [
     {
       "key": "population",
-      "title": "Jumlah Penduduk",
+      "title": "Jumlah Penduduk (Proyeksi)",
       "unit": "jiwa",
       "direction": "neutral",
-      "keyword": "Jumlah Penduduk",
-      "mustInclude": ["penduduk"],
-      "preferTitle": "kabupaten",
-      "varId": null,
-      "turvar": "jumlah|total|laki-laki\\s*\\+\\s*perempuan",
-      "period": "tahun|tahunan",
+      "keyword": "Proyeksi Penduduk",
+      "mustInclude": ["proyeksi penduduk", "kabupaten"],
+      "varId": 367,
+      "multiply": 1000,
+      "periodLabel": "Tahunan",
       "national": false
     },
     {
@@ -24,11 +23,11 @@
       "keyword": "Persentase Penduduk Miskin",
       "mustInclude": ["persentase", "miskin"],
       "preferTitle": "kabupaten",
-      "varId": null,
-      "turvar": "jumlah|total|kota\\s*\\+\\s*desa|perkotaan\\s*\\+\\s*perdesaan",
-      "period": "maret|semester 1|tahun",
+      "varId": 142,
+      "periodLabel": "Maret",
       "national": true,
-      "nationalVarId": null
+      "nationalVarId": 192,
+      "nationalOptions": { "turvar": "^jumlah$", "period": "maret" }
     },
     {
       "key": "povertyLine",
@@ -37,10 +36,8 @@
       "direction": "neutral",
       "keyword": "Garis Kemiskinan",
       "mustInclude": ["garis kemiskinan"],
-      "preferTitle": "kabupaten",
-      "varId": null,
-      "turvar": "jumlah|total|kota\\s*\\+\\s*desa|perkotaan\\s*\\+\\s*perdesaan",
-      "period": "maret|semester 1|tahun",
+      "varId": 168,
+      "periodLabel": "Maret",
       "national": false
     },
     {
@@ -50,12 +47,10 @@
       "direction": "higher",
       "keyword": "Indeks Pembangunan Manusia",
       "mustInclude": ["indeks pembangunan manusia"],
-      "preferTitle": "kabupaten",
-      "varId": null,
-      "turvar": "jumlah|total|ipm",
-      "period": "tahun|tahunan",
+      "varId": 524,
+      "periodLabel": "Tahunan (UHH LF SP2020)",
       "national": true,
-      "nationalVarId": null
+      "nationalVarId": 2207
     },
     {
       "key": "unemployment",
@@ -64,12 +59,11 @@
       "direction": "lower",
       "keyword": "Tingkat Pengangguran Terbuka",
       "mustInclude": ["pengangguran terbuka"],
-      "preferTitle": "kabupaten",
-      "varId": null,
-      "turvar": "jumlah|total",
-      "period": "agustus|tahun",
+      "varId": 291,
+      "periodLabel": "Agustus",
       "national": true,
-      "nationalVarId": null
+      "nationalVarId": 543,
+      "nationalOptions": { "period": "agustus" }
     },
     {
       "key": "gini",
@@ -78,39 +72,40 @@
       "direction": "lower",
       "keyword": "Gini Ratio",
       "mustInclude": ["gini"],
-      "preferTitle": "",
-      "varId": null,
-      "turvar": "jumlah|total|kota\\s*\\+\\s*desa|perkotaan\\s*\\+\\s*perdesaan",
-      "period": "maret|semester 1|tahun",
+      "varId": 333,
+      "periodLabel": "Maret",
       "national": true,
-      "nationalVarId": null
+      "nationalVarId": 98,
+      "nationalOptions": { "turvar": "perkotaan\\+perdesaan", "period": "maret" }
     },
     {
       "key": "growth",
       "title": "Laju Pertumbuhan Ekonomi",
       "unit": "%",
       "direction": "higher",
-      "keyword": "Laju Pertumbuhan PDRB",
+      "keyword": "Laju Pertumbuhan Produk Domestik Regional Bruto",
       "mustInclude": ["laju pertumbuhan"],
-      "preferTitle": "harga konstan",
-      "varId": null,
-      "turvar": "jumlah|total|pdrb",
-      "period": "tahun|tahunan",
+      "varId": 383,
+      "periodLabel": "Tahunan",
       "national": true,
-      "nationalVarId": null
+      "nationalVarId": 104,
+      "nationalOptions": {
+        "turvar": "y-on-y",
+        "period": "tahunan",
+        "vervarMap": [["produk domestik bruto$", "0000"]]
+      }
     },
     {
       "key": "grdpPerCapita",
       "title": "PDRB per Kapita (ADHB)",
       "unit": "juta Rp",
       "direction": "higher",
-      "keyword": "PDRB per Kapita",
-      "mustInclude": ["per kapita"],
-      "preferTitle": "berlaku",
-      "varId": null,
-      "turvar": "jumlah|total",
-      "period": "tahun|tahunan",
-      "toMillion": true,
+      "keyword": "Produk Domestik Regional Bruto Triwulanan Menurut Kabupaten/Kota Atas Dasar Harga Berlaku",
+      "mustInclude": ["harga berlaku"],
+      "varId": 549,
+      "period": "tahunan",
+      "periodLabel": "Tahunan",
+      "perCapitaOf": "population",
       "national": false
     }
   ]

@@ -34,6 +34,12 @@ const T = () => ({
   good: css('--good'), bad: css('--bad'), emas: css('--emas'), font: css('--font'),
 });
 const alpha = (hex, a) => { const h = hex.replace('#', ''); const n = parseInt(h.length === 3 ? h.replace(/./g, '$&$&') : h, 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
+/** Label nama seri di titik data terakhir (pengganti endLabel untuk seri dengan ekor null). */
+const labelLast = (arr, text, color, t, weight = 600, position = 'right') => {
+  let last = -1;
+  arr.forEach((v, i) => { if (v != null) last = i; });
+  return arr.map((v, i) => (i === last ? { value: v, label: { show: true, position, distance: 8, formatter: text, color, fontFamily: t.font, fontSize: 11, fontWeight: weight } } : v));
+};
 const regionColor = (t, code) => t[REGIONS.find((r) => r.code === code)?.color ?? 's1'];
 
 function chart(id) {
@@ -175,10 +181,8 @@ function renderPoverty() {
 
   const c = chart('chPoverty');
   const series = [
-    { name: 'D.I. Yogyakarta', type: 'line', data: map(diy), symbol: 'circle', symbolSize: 8, lineStyle: { width: 2.5, color: t.s1 }, itemStyle: { color: t.s1, borderColor: t.surface, borderWidth: 2 }, z: 5,
-      endLabel: { show: true, formatter: 'DIY', color: t.ink2, fontFamily: t.font, fontSize: 11, fontWeight: 600 } },
-    { name: 'Nasional', type: 'line', data: map(nas), symbol: 'circle', symbolSize: 7, lineStyle: { width: 2, color: t.muted }, itemStyle: { color: t.muted, borderColor: t.surface, borderWidth: 2 },
-      endLabel: { show: true, formatter: 'Nasional', color: t.ink3, fontFamily: t.font, fontSize: 11 } },
+    { name: 'D.I. Yogyakarta', type: 'line', data: labelLast(map(diy), 'DIY', t.ink2, t, 600, 'top'), symbol: 'circle', symbolSize: 8, lineStyle: { width: 2.5, color: t.s1 }, itemStyle: { color: t.s1, borderColor: t.surface, borderWidth: 2 }, z: 5 },
+    { name: 'Nasional', type: 'line', data: labelLast(map(nas), 'Nasional', t.ink3, t, 400), symbol: 'circle', symbolSize: 7, lineStyle: { width: 2, color: t.muted }, itemStyle: { color: t.muted, borderColor: t.surface, borderWidth: 2 } },
     { name: 'Proyeksi DIY', type: 'line', data: proj, symbol: 'none', lineStyle: { width: 2, color: t.s1, type: [5, 5], opacity: 0.7 },
       markPoint: {
         symbol: 'circle', symbolSize: 12, itemStyle: { color: t.emas, borderColor: t.surface, borderWidth: 2 },
@@ -187,8 +191,7 @@ function renderPoverty() {
       } },
   ];
   if (state.sel && selPts.length) {
-    series.push({ name: NAMES[state.sel], type: 'line', data: map(selPts), symbol: 'circle', symbolSize: 7, lineStyle: { width: 2, color: regionColor(t, state.sel) }, itemStyle: { color: regionColor(t, state.sel), borderColor: t.surface, borderWidth: 2 },
-      endLabel: { show: true, formatter: REGIONS.find((r) => r.code === state.sel).short, color: t.ink2, fontFamily: t.font, fontSize: 11 } });
+    series.push({ name: NAMES[state.sel], type: 'line', data: labelLast(map(selPts), REGIONS.find((r) => r.code === state.sel).short, t.ink2, t), symbol: 'circle', symbolSize: 7, lineStyle: { width: 2, color: regionColor(t, state.sel) }, itemStyle: { color: regionColor(t, state.sel), borderColor: t.surface, borderWidth: 2 } });
   }
   c.setOption({
     animationDuration: 800,
@@ -364,11 +367,9 @@ function renderGini() {
     xAxis: { type: 'category', data: years.map(String), boundaryGap: false, ...baseAxis(t), splitLine: { show: false } },
     yAxis: { type: 'value', scale: true, ...baseAxis(t), axisLine: { show: false }, axisLabel: { ...baseAxis(t).axisLabel, formatter: (v) => fmt(v, 2) } },
     series: [
-      { name: 'D.I. Yogyakarta', type: 'line', data: map(diy), symbol: 'circle', symbolSize: 8, lineStyle: { width: 2.5, color: t.s5 }, itemStyle: { color: t.s5, borderColor: t.surface, borderWidth: 2 },
-        endLabel: { show: true, formatter: 'DIY', color: t.ink2, fontSize: 11, fontWeight: 600, fontFamily: t.font },
+      { name: 'D.I. Yogyakarta', type: 'line', data: labelLast(map(diy), 'DIY', t.ink2, t), symbol: 'circle', symbolSize: 8, lineStyle: { width: 2.5, color: t.s5 }, itemStyle: { color: t.s5, borderColor: t.surface, borderWidth: 2 },
         areaStyle: { color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [{ offset: 0, color: alpha(t.s5, 0.16) }, { offset: 1, color: 'rgba(0,0,0,0)' }]) } },
-      { name: 'Nasional', type: 'line', data: map(nas), symbol: 'circle', symbolSize: 7, lineStyle: { width: 2, color: t.muted }, itemStyle: { color: t.muted, borderColor: t.surface, borderWidth: 2 },
-        endLabel: { show: true, formatter: 'Nasional', color: t.ink3, fontSize: 11, fontFamily: t.font } },
+      { name: 'Nasional', type: 'line', data: labelLast(map(nas), 'Nasional', t.ink3, t, 400), symbol: 'circle', symbolSize: 7, lineStyle: { width: 2, color: t.muted }, itemStyle: { color: t.muted, borderColor: t.surface, borderWidth: 2 } },
     ],
   });
 }
@@ -444,7 +445,7 @@ function renderPovRegion() {
     legend: { top: 0, left: 0, itemWidth: 10, itemHeight: 10, textStyle: { color: t.ink2, fontFamily: t.font, fontSize: 11.5 } },
     tooltip: { ...tooltipBase(t), trigger: 'axis', axisPointer: { type: 'shadow', shadowStyle: { color: 'rgba(127,127,127,.08)' } },
       formatter: (ps) => { const x = rows[ps[0].dataIndex]; const d = x.b - x.a; return `<div class="ec-tip"><div class="t">${x.r.name}</div>${tipRow(t.muted, String(y0), `${fmt(x.a)}%`)}${tipRow(t.s2, String(y1), `${fmt(x.b)}%`)}${tipRow('transparent', 'Perubahan', `${d < 0 ? '−' : '+'}${fmt(Math.abs(d))} poin`)}</div>`; } },
-    xAxis: { type: 'value', min: (v) => Math.max(0, Math.floor(v.min - 3)), max: (v) => Math.ceil(v.max + 1), ...baseAxis(t), axisLine: { show: false }, axisLabel: { ...baseAxis(t).axisLabel, formatter: (v) => `${v}%` } },
+    xAxis: { type: 'value', min: 0, max: (v) => Math.ceil(v.max + 1), ...baseAxis(t), axisLine: { show: false }, axisLabel: { ...baseAxis(t).axisLabel, formatter: (v) => `${v}%` } },
     yAxis: { type: 'category', data: rows.map((x) => x.r.name), ...baseAxis(t), axisLabel: { color: t.ink, fontFamily: t.font, fontSize: 12, fontWeight: 600 }, splitLine: { show: false } },
     series: [
       { type: 'custom', silent: true, z: 1, data: rows.map((x, i) => [x.a, x.b, i]),
