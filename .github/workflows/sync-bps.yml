@@ -1,0 +1,28 @@
+name: Sinkron data BPS
+
+on:
+  schedule:
+    - cron: '17 2 1 * *' # tiap tanggal 1, 09:17 WIB
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Tarik data dari Web API BPS
+        env:
+          BPS_API_KEY: ${{ secrets.BPS_API_KEY }}
+        run: node scripts/sync-bps.mjs
+      - name: Simpan perubahan data
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add public/data/bps-diy.json
+          git diff --cached --quiet || (git commit -m "data: sinkron BPS $(date -u +%F)" && git push)

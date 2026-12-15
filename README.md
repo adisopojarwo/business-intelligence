@@ -1,0 +1,52 @@
+# JogjaData — Dashboard Statistik D.I. Yogyakarta
+
+Dashboard statistik Daerah Istimewa Yogyakarta berbasis **Web API BPS**. Tema visual "Sogan & Nila" diambil dari warna batik klasik Yogyakarta (nila, sogan, gading, emas prada), dengan motif **kawung** di sidebar dan **parang** di banner. Tersedia mode terang dan mode malam.
+
+## Isi dashboard
+
+| Bagian | Isi | Manfaat bagi pembaca |
+|---|---|---|
+| Ringkasan | Penduduk, pertumbuhan ekonomi, PDRB per kapita, garis kemiskinan, plus tanggal Masehi dan **hari pasaran Jawa** | Gambaran cepat kondisi DIY |
+| Indikator utama | Kemiskinan, IPM, TPT, dan Gini, masing-masing dengan sparkline, perubahan tahunan (membaik/memburuk), dan angka nasional | Arah tiap indikator terlihat sekilas |
+| Kemiskinan & target | Tren DIY vs nasional, proyeksi linier, dan **simulator target** (geser target dan tahun) | Menjawab pertanyaan "dengan laju sekarang, apakah target tercapai?" |
+| Wawasan otomatis | Narasi yang dibuat dari data, misalnya kesenjangan dengan nasional, wilayah terbaik/terlambat, dan proyeksi | Pembaca awam langsung mendapat insight |
+| Peta petak wilayah | Tile map 5 kabupaten/kota sesuai letak geografis, dengan pilihan indikator | Melihat di mana masalah terkonsentrasi |
+| **Indeks Kesejahteraan Wilayah** | Skor gabungan IPM, kemiskinan, TPT, dan PDRB/kapita (min–maks, bobot sama) | Satu angka untuk membandingkan wilayah |
+| **Paradoks Jogja** | Scatter IPM vs kemiskinan (ukuran gelembung = jumlah penduduk) dan Gini DIY vs nasional | Menunjukkan bahwa IPM tinggi tidak berarti merata |
+| Ekonomi & kerja | Pertumbuhan PDRB (termasuk kontraksi 2020) dan TPT per wilayah dengan garis acuan DIY dan nasional | Pemulihan ekonomi dan pasar kerja |
+| Kependudukan | Dumbbell perubahan kemiskinan per wilayah dan sebaran penduduk | Siapa yang membaik paling cepat |
+| **Cek Posisi Rumah Tangga** | Kalkulator: pengeluaran keluarga dibanding garis kemiskinan × jumlah anggota | Alat edukasi langsung untuk warga |
+| **Bandingkan Dua Wilayah** | Perbandingan head-to-head 6 indikator | Bahan advokasi/diskusi antardaerah |
+
+Fitur lain: filter **Sorot wilayah** (menyorot satu kabupaten/kota di semua grafik), tombol **Lihat tabel** di setiap grafik, palet yang divalidasi ramah buta warna, dan tampilan responsif.
+
+## Menjalankan
+
+```bash
+npm install
+cp .env.example .env      # isi BPS_API_KEY dari https://webapi.bps.go.id/developer/
+npm run sync              # tarik data resmi → public/data/bps-diy.json
+npm run dev               # buka http://localhost:5173
+```
+
+Jika `bps-diy.json` belum ada, dashboard memakai `public/data/sample.json`, yaitu **data contoh** berupa perkiraan dari publikasi BPS. Sidebar menampilkan label "Data contoh" selama data contoh yang dipakai. Jangan kutip angka ini sebelum sinkronisasi dijalankan.
+
+## Cara kerja sinkronisasi BPS
+
+- `config/indicators.json` mendaftar indikator. Skrip mencari variabel lewat **kata kunci** di domain `3400` (DIY) dan `0000` (nasional, sebagai pembanding), lalu memilih rincian (turvar) dan periode (mis. *Maret*, *Agustus*) dengan regex.
+- Kunci API **hanya dipakai di Node**, tidak pernah dikirim ke browser.
+- Jika variabel yang dipilih otomatis kurang tepat, jalankan `npm run sync:catalog`, buka `data/bps-catalog.json`, lalu isi `varId` / `nationalVarId` di `config/indicators.json`.
+- `.github/workflows/sync-bps.yml` menyinkronkan data otomatis setiap bulan. Tambahkan secret repo `BPS_API_KEY` agar workflow ini berjalan.
+
+## Struktur
+
+```
+index.html              tata letak dashboard
+src/styles.css          tema Sogan & Nila (terang/malam)
+src/main.js             render grafik (ECharts) & interaksi
+src/data.js             pemuatan data, format angka, kalender pasaran
+src/insights.js         generator wawasan otomatis
+scripts/sync-bps.mjs    penarik data Web API BPS
+config/indicators.json  daftar indikator & aturan pemilihan
+public/data/            data JSON yang dibaca dashboard
+```

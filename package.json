@@ -1,0 +1,20 @@
+{
+  "name": "dashboard-statistik-diy",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Dashboard statistik Daerah Istimewa Yogyakarta berbasis Web API BPS",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "sync": "node scripts/sync-bps.mjs",
+    "sync:catalog": "node scripts/sync-bps.mjs --catalog"
+  },
+  "dependencies": {
+    "echarts": "^5.6.0"
+  },
+  "devDependencies": {
+    "vite": "^6.4.6"
+  }
+}
