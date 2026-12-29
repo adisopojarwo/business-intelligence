@@ -9,7 +9,7 @@ Dashboard statistik Daerah Istimewa Yogyakarta berbasis **Web API BPS**. Tema vi
 | Ringkasan | Penduduk, pertumbuhan ekonomi, PDRB per kapita, garis kemiskinan, plus tanggal Masehi dan **hari pasaran Jawa** | Gambaran cepat kondisi DIY |
 | Indikator utama | Kemiskinan, IPM, TPT, dan Gini, masing-masing dengan sparkline, perubahan tahunan (membaik/memburuk), dan angka nasional | Arah tiap indikator terlihat sekilas |
 | Kemiskinan & target | Tren DIY vs nasional, proyeksi linier, dan **simulator target** (geser target dan tahun) | Menjawab pertanyaan "dengan laju sekarang, apakah target tercapai?" |
-| Wawasan otomatis | Narasi yang dibuat dari data, misalnya kesenjangan dengan nasional, wilayah terbaik/terlambat, dan proyeksi | Pembaca awam langsung mendapat insight |
+| Sorotan Data | Narasi yang dibuat dari data, misalnya kesenjangan dengan nasional, wilayah terbaik/terlambat, dan proyeksi | Pembaca awam langsung mendapat insight |
 | Peta wilayah | Peta choropleth batas kabupaten/kota DIY dengan lapisan IKW, kemiskinan, IPM, TPT, PDRB/kapita; opsi label nilai, wilayah sekitar (Jawa Tengah), zoom/geser, klik untuk menyorot | Melihat di mana masalah terkonsentrasi |
 | **Indeks Kesejahteraan Wilayah** | Skor gabungan IPM, kemiskinan, TPT, dan PDRB/kapita (min–maks, bobot sama) | Satu angka untuk membandingkan wilayah |
 | **Paradoks Jogja** | Scatter IPM vs kemiskinan (ukuran gelembung = jumlah penduduk) dan Gini DIY vs nasional | Menunjukkan bahwa IPM tinggi tidak berarti merata |

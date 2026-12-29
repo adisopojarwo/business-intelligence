@@ -1,4 +1,4 @@
-// Generator "Wawasan Otomatis": aturan sederhana yang membaca data lalu menuliskan narasi.
+// Generator panel "Sorotan Data": aturan sederhana yang membaca data lalu menuliskan narasi.
 import { DIY, NAS, REGIONS, NAMES, latest, points, valueAt, commonLatestYear, commonFirstYear, linearTrend, fmt, fmtRp } from './data.js';
 
 export function buildInsights(I, ikw) {
