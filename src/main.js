@@ -226,6 +226,14 @@ function renderTarget(diy, tr) {
 // ===================================================== insights
 function renderInsights(ikw) {
   const list = buildInsights(state.data.indicators, ikw);
+  if (state.bi) {
+    const b = biSummary(state.bi.series);
+    if (b.change) list.unshift({
+      tone: b.change.delta > 0 ? 'bad' : 'good', icon: b.change.delta > 0 ? 'up' : 'down',
+      html: `BI Rate <b>${b.change.delta > 0 ? 'naik' : 'turun'} ${bpsAbs(b.change.delta)}</b> menjadi <b>${fmt(b.change.to)}%</b> (${monthLabel(b.change.month)}); tahun ${b.year}: ${b.up}× naik, ${b.down}× turun.`,
+      note: 'Suku bunga acuan nasional — berpengaruh ke bunga KPR & kredit usaha',
+    });
+  }
   $('#insightList').innerHTML = list.slice(0, 7).map((x, i) => `
     <li style="animation-delay:${i * 60}ms">
       <div class="ic ${x.tone}">${ICONS[x.icon] ?? ''}</div>
@@ -608,6 +616,158 @@ function initVersus() {
   }
 }
 
+// ===================================================== BI Rate (pemantau suku bunga)
+const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+const monthLabel = (ym, short = false) => { const [y, m] = ym.split('-').map(Number); return short ? `${BULAN[m - 1].slice(0, 3)} ${String(y).slice(2)}` : `${BULAN[m - 1]} ${y}`; };
+const bpsAbs = (d) => `${fmtInt(Math.abs(d * 100))} bps`;
+const bps = (d) => `${d > 0 ? '+' : d < 0 ? '−' : ''}${fmtInt(Math.abs(d * 100))} bps`;
+const monthsBetween = (a, b) => { const [ya, ma] = a.split('-').map(Number), [yb, mb] = b.split('-').map(Number); return (yb - ya) * 12 + (mb - ma); };
+
+async function loadBiRate() {
+  try {
+    const ctl = new AbortController();
+    const to = setTimeout(() => ctl.abort(), 8000);
+    const res = await fetch('/api/bi-rate', { signal: ctl.signal, cache: 'no-cache' });
+    clearTimeout(to);
+    const j = res.ok ? await res.json() : null;
+    if (j?.ok && j.series?.length) return { ...j, live: true };
+  } catch { /* pakai cadangan */ }
+  const fb = state.data?.biRate;
+  return fb?.series?.length ? { ...fb, live: false } : null;
+}
+/** Ringkasan: nilai terbaru, perubahan terakhir, 12 bulan, tahun berjalan, rentang. */
+function biSummary(series) {
+  const last = series.at(-1);
+  let change = null;
+  for (let i = series.length - 1; i > 0; i--) {
+    if (series[i][1] !== series[i - 1][1]) { change = { month: series[i][0], from: series[i - 1][1], to: series[i][1], delta: series[i][1] - series[i - 1][1] }; break; }
+  }
+  const idx12 = series.findIndex((p) => monthsBetween(p[0], last[0]) === 12);
+  const year = last[0].slice(0, 4);
+  let up = 0, down = 0;
+  series.forEach((p, i) => { if (i && p[0].startsWith(year)) { const d = p[1] - series[i - 1][1]; if (d > 0) up++; else if (d < 0) down++; } });
+  const vals = series.map((p) => p[1]);
+  return { last, change, d12: idx12 >= 0 ? last[1] - series[idx12][1] : null, from12: idx12 >= 0 ? series[idx12] : null, year, up, down, min: Math.min(...vals), max: Math.max(...vals), first: series[0][0] };
+}
+
+function renderBiAlert() {
+  const bi = state.bi;
+  const el = $('#rateAlert');
+  if (!bi) { el.hidden = true; return; }
+  const s = biSummary(bi.series);
+  const now = new Date();
+  const nowYm = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  const recent = s.change && monthsBetween(s.change.month, nowYm) <= 1; // perubahan bulan ini / bulan lalu
+  const dismissed = localStorage.getItem('nj-bi-dismiss') === s.change?.month;
+  if (!recent || dismissed) { el.hidden = true; return; }
+  const up = s.change.delta > 0;
+  el.className = `rate-alert ${up ? 'up' : 'down'}`;
+  $('#raIcon').innerHTML = ICONS[up ? 'up' : 'down'];
+  $('#raText').innerHTML = `<b>BI Rate ${up ? 'naik' : 'turun'} ${bpsAbs(s.change.delta)}</b> menjadi <b>${fmt(s.change.to)}%</b> pada ${monthLabel(s.change.month)} (sebelumnya ${fmt(s.change.from)}%). ${up ? 'Bunga kredit berpotensi ikut naik.' : 'Bunga kredit berpotensi ikut turun.'}`;
+  el.hidden = false;
+}
+
+function renderBiRate() {
+  const bi = state.bi;
+  if (!bi) {
+    $('#biAsOf').textContent = 'Data BI Rate belum tersedia';
+    $('#biFresh').textContent = 'Jalankan npm run sync atau atur BPS_API_KEY di Vercel.';
+    return;
+  }
+  const t = T();
+  const s = biSummary(bi.series);
+  const when = new Date(bi.fetchedAt);
+  $('#biAsOf').textContent = `Posisi ${monthLabel(s.last[0])}`;
+  $('#biLive').innerHTML = bi.live ? '<i></i>Langsung dari BPS' : '<i></i>Data tersimpan';
+  $('#biLive').style.color = bi.live ? '' : 'var(--ink-3)';
+  $('#biFresh').textContent = bi.live
+    ? `Dicek langsung ke API BPS ${when.toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} · diperiksa ulang tiap 30 menit selama halaman terbuka.`
+    : `Memakai data sinkronisasi ${when.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })} (pengecekan langsung tidak tersedia).`;
+
+  $('#biValue').innerHTML = `${fmt(s.last[1])}<small>%</small>`;
+  const dEl = $('#biDelta');
+  if (s.change) {
+    const up = s.change.delta > 0;
+    const fresh = s.change.month === s.last[0];
+    dEl.className = `delta ${fresh ? (up ? 'bad' : 'good') : 'flat'}`;
+    dEl.innerHTML = fresh ? `${ICONS[up ? 'up' : 'down']}${up ? 'Naik' : 'Turun'} ${bpsAbs(s.change.delta)} · ${monthLabel(s.change.month, true)}` : `${ICONS.flat}Tetap sejak ${monthLabel(s.change.month)}`;
+  } else { dEl.className = 'delta flat'; dEl.innerHTML = `${ICONS.flat}Tetap`; }
+
+  const stat = (label, value, sub) => `<div><dt>${label}</dt><dd>${value}${sub ? `<small>${sub}</small>` : ''}</dd></div>`;
+  $('#biStats').innerHTML = [
+    stat('Perubahan terakhir', s.change ? bps(s.change.delta) : '–', s.change ? `${monthLabel(s.change.month)}: ${fmt(s.change.from)}% → ${fmt(s.change.to)}%` : ''),
+    stat('Dalam 12 bulan', s.d12 != null ? bps(s.d12) : '–', s.from12 ? `dari ${fmt(s.from12[1])}% (${monthLabel(s.from12[0], true)})` : ''),
+    stat(`Keputusan ${s.year}`, `${s.up}× naik · ${s.down}× turun`, 'dihitung dari perubahan bulanan'),
+    stat('Rentang', `${fmt(s.min)}% – ${fmt(s.max)}%`, `sejak ${monthLabel(s.first, true)}`),
+  ].join('');
+
+  // grafik garis bertingkat
+  const range = state.biRange ?? 36;
+  const ser = range ? bi.series.slice(-range) : bi.series;
+  const changes = ser.map((p, i) => (i && p[1] !== ser[i - 1][1] ? { i, d: p[1] - ser[i - 1][1] } : null)).filter(Boolean);
+  const c = chart('chBiRate');
+  c.setOption({
+    animationDuration: 700,
+    grid: { left: 44, right: 20, top: 30, bottom: 28 },
+    tooltip: { ...tooltipBase(t), trigger: 'axis', axisPointer: { type: 'line', lineStyle: { color: t.axis } },
+      formatter: (ps) => { const i = ps[0].dataIndex; const d = i ? ser[i][1] - ser[i - 1][1] : 0; return `<div class="ec-tip"><div class="t">${monthLabel(ser[i][0])}</div>${tipRow(t.s1, 'BI Rate', `${fmt(ser[i][1])}%`)}${d ? tipRow('transparent', 'Perubahan', bps(d)) : ''}</div>`; } },
+    xAxis: { type: 'category', data: ser.map((p) => monthLabel(p[0], true)), boundaryGap: false, ...baseAxis(t), splitLine: { show: false }, axisLabel: { ...baseAxis(t).axisLabel, hideOverlap: true } },
+    yAxis: { type: 'value', ...baseAxis(t), axisLine: { show: false }, min: (v) => Math.max(0, Math.floor(v.min - 0.5)), max: (v) => Math.ceil(v.max + 0.5), axisLabel: { ...baseAxis(t).axisLabel, formatter: (v) => `${v}%` } },
+    series: [{
+      type: 'line', step: 'end', data: ser.map((p) => p[1]), symbol: 'none', lineStyle: { width: 2.5, color: t.s1 },
+      areaStyle: { color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [{ offset: 0, color: alpha(t.s1, 0.18) }, { offset: 1, color: 'rgba(0,0,0,0)' }]) },
+      markPoint: {
+        symbol: 'circle', symbolSize: 9,
+        data: changes.map(({ i, d }) => ({ coord: [i, ser[i][1]], itemStyle: { color: d > 0 ? t.bad : t.good, borderColor: t.surface, borderWidth: 2 },
+          label: { show: changes.length <= 12 || i === changes.at(-1).i, position: d > 0 ? 'top' : 'bottom', formatter: `${d > 0 ? '+' : '−'}${fmtInt(Math.abs(d * 100))}`, color: t.ink2, fontFamily: t.font, fontSize: 10.5, fontWeight: 700 } })),
+      },
+    }],
+  });
+  renderBiSim();
+}
+
+function renderBiSim() {
+  const bi = state.bi;
+  if (!bi) return;
+  const s = biSummary(bi.series);
+  const P = Number(String($('#simLoan').value).replace(/\D/g, '')) || 0;
+  const n = Math.min(30, Math.max(1, parseInt($('#simTenor').value, 10) || 1)) * 12;
+  const r0 = Math.max(0, Number($('#simRate').value) || 0);
+  const delta = s.change?.delta ?? 0;
+  const pay = (rate) => { const r = rate / 100 / 12; return r ? (P * r) / (1 - (1 + r) ** -n) : P / n; };
+  const a = pay(r0), b = pay(r0 + delta);
+  const diff = b - a;
+  $('#simOut').innerHTML = !delta || !P
+    ? 'Isi pinjaman untuk melihat simulasi.'
+    : `Jika bank meneruskan perubahan BI Rate terakhir (<b>${bps(delta)}</b>) sepenuhnya, cicilan bulanan berubah dari <b>${fmtRp(a)}</b> menjadi <b>${fmtRp(b)}</b>, ${diff > 0 ? 'naik' : 'turun'} <b>${fmtRp(Math.abs(diff))}</b>/bulan (≈ ${fmtRp(Math.abs(diff) * 12)}/tahun).<br><span style="color:var(--ink-3)">Ilustrasi anuitas; besaran dan waktu penyesuaian bunga tiap bank berbeda.</span>`;
+}
+
+function initBiRate() {
+  $('#biRange').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
+    state.biRange = Number(b.dataset.r);
+    $('#biRange').querySelectorAll('button').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
+    renderBiRate();
+  }));
+  const loan = $('#simLoan');
+  loan.addEventListener('input', () => { const d = loan.value.replace(/\D/g, ''); loan.value = d ? new Intl.NumberFormat('id-ID').format(Number(d)) : ''; renderBiSim(); });
+  ['#simTenor', '#simRate'].forEach((id) => $(id).addEventListener('input', renderBiSim));
+  $('#raClose').addEventListener('click', () => {
+    const s = state.bi && biSummary(state.bi.series);
+    if (s?.change) localStorage.setItem('nj-bi-dismiss', s.change.month);
+    $('#rateAlert').hidden = true;
+  });
+  const refresh = async () => {
+    const next = await loadBiRate();
+    if (!next) return;
+    const changed = JSON.stringify(next.series) !== JSON.stringify(state.bi?.series);
+    state.bi = next;
+    if (changed) { renderBiAlert(); renderInsights(computeIKW()); }
+    renderBiRate();
+  };
+  refresh();
+  setInterval(refresh, 30 * 60 * 1000);
+}
+
 // ===================================================== table view
 function openTable(kind) {
   const I = state.data.indicators;
@@ -629,6 +789,10 @@ function openTable(kind) {
     head = ['Wilayah', `IPM ${yH}`, `Kemiskinan ${yP} (%)`];
     body = REGIONS.map((r) => [r.name, fmt(valueAt(I.hdi, r.code, yH)), fmt(valueAt(I.poverty, r.code, yP))]);
     title = 'IPM vs kemiskinan';
+  } else if (kind === 'biRate' && state.bi) {
+    head = ['Bulan', 'BI Rate (%)', 'Perubahan'];
+    body = [...state.bi.series].reverse().map((p, i, arr) => { const prev = arr[i + 1]; const d = prev ? p[1] - prev[1] : 0; return [monthLabel(p[0]), fmt(p[1]), d ? bps(d) : '–']; });
+    title = 'BI Rate bulanan (sumber: BPS, var 379)';
   } else if (kind === 'povertyRegion') {
     seriesTable(I.poverty, REGIONS.map((r) => r.code));
   } else if (I[kind]) {
@@ -704,6 +868,7 @@ function renderAll() {
   renderPopulation();
   renderHousehold();
   renderVersus();
+  if (state.bi) { renderBiRate(); renderBiAlert(); }
 }
 
 async function boot() {
@@ -726,6 +891,7 @@ async function boot() {
   initVersus();
   renderAll();
   initTarget();
+  initBiRate();
   let to;
   addEventListener('resize', () => { clearTimeout(to); to = setTimeout(() => Object.values(charts).forEach((c) => !c.isDisposed() && c.resize()), 120); });
 }

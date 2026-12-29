@@ -13,6 +13,7 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { fetchBiRate } from '../lib/bi-rate.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const BASE = 'https://webapi.bps.go.id/v1/api';
@@ -220,6 +221,14 @@ async function main() {
       }
     }
     e.unit = ind.unit;
+  }
+  // BI Rate bulanan (cadangan bila fungsi /api/bi-rate tidak tersedia)
+  process.stdout.write('• BI Rate (bulanan) … ');
+  try {
+    out.biRate = await fetchBiRate(KEY);
+    console.log(`${out.biRate.series.length} bulan, terbaru ${out.biRate.series.at(-1).join(' = ')}%`);
+  } catch (e) {
+    console.log(`gagal (${e.message})`);
   }
   const ok = Object.values(out.indicators).filter((i) => Object.keys(i.series).length).length;
   if (!ok) {

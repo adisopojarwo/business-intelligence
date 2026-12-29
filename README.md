@@ -15,6 +15,7 @@ Dashboard statistik Daerah Istimewa Yogyakarta berbasis **Web API BPS**. Tema vi
 | **Paradoks Jogja** | Scatter IPM vs kemiskinan (ukuran gelembung = jumlah penduduk) dan Gini DIY vs nasional | Menunjukkan bahwa IPM tinggi tidak berarti merata |
 | Ekonomi & kerja | Pertumbuhan PDRB (termasuk kontraksi 2020) dan TPT per wilayah dengan garis acuan DIY dan nasional | Pemulihan ekonomi dan pasar kerja |
 | Kependudukan | Dumbbell perubahan kemiskinan per wilayah dan sebaran penduduk | Siapa yang membaik paling cepat |
+| **Pemantau BI Rate** | Banner pemberitahuan saat BI Rate naik/turun, status terkini, grafik bulanan dengan titik perubahan, dan simulasi dampak ke cicilan kredit | Warga langsung tahu arah suku bunga dan efeknya ke cicilan |
 | **Cek Posisi Rumah Tangga** | Kalkulator: pengeluaran keluarga dibanding garis kemiskinan × jumlah anggota | Alat edukasi langsung untuk warga |
 | **Bandingkan Dua Wilayah** | Perbandingan head-to-head 6 indikator | Bahan advokasi/diskusi antardaerah |
 
@@ -38,12 +39,20 @@ npm run dev               # buka http://localhost:5173
 - `config/indicators.json` mendaftar indikator beserta `varId` yang sudah diverifikasi. Skrip mencari variabel lewat **kata kunci** di domain `3400` (DIY) dan `0000` (nasional, sebagai pembanding), lalu memilih rincian (turvar) dan periode (mis. *Maret*, *Agustus*) dengan regex.
 - Kunci API **hanya dipakai di Node**, tidak pernah dikirim ke browser.
 - Jika variabel yang dipilih otomatis kurang tepat, jalankan `npm run sync:catalog`, buka `data/bps-catalog.json`, lalu isi `varId` / `nationalVarId` di `config/indicators.json`.
-- `.github/workflows/sync-bps.yml` menyinkronkan data otomatis setiap bulan. Tambahkan secret repo `BPS_API_KEY` agar workflow ini berjalan.
+- `.github/workflows/sync-bps.yml` menyinkronkan data otomatis setiap hari (commit hanya bila ada data baru). Tambahkan secret repo `BPS_API_KEY` agar workflow ini berjalan.
 
 ## Aset
 
 - **Logo**: emblem Kraton Ngayogyakarta Hadiningrat (`public/brand/emblem-kraton.svg`), berlatar transparan. Emblem ini adalah lambang resmi Kasultanan; pastikan penggunaannya sesuai ketentuan yang berlaku untuk keperluan Anda.
 - **Batas wilayah peta**: `public/geo/diy.json`, diekstrak dari GADM (gadm.org) via `github.com/rifani/geojson-political-indonesia`. Lisensi GADM membolehkan pemakaian akademik/non-komersial; untuk pemakaian komersial perlu izin GADM.
+
+## Pemantau BI Rate (hampir real time)
+
+- Sumber: tabel **BI Rate** bulanan di Web API BPS (domain `0000`, variabel `379`). Bank Indonesia tidak menyediakan API publik resmi.
+- Di Vercel, `api/bi-rate.js` (fungsi serverless) mengambil data langsung dari BPS dan menyimpannya di cache CDN selama 1 jam. Halaman yang sedang terbuka juga memeriksa ulang setiap 30 menit.
+- **Wajib**: tambahkan `BPS_API_KEY` di Vercel → Project → Settings → Environment Variables, lalu redeploy. Tanpa itu, dashboard memakai cadangan `biRate` di `public/data/bps-diy.json`, yang diperbarui oleh workflow GitHub setiap hari.
+- Saat `npm run dev` / `npm run preview`, endpoint yang sama ditiru oleh `vite.config.js` memakai `.env`.
+- Batasan: perubahan baru muncul setelah BPS memperbarui tabelnya, bukan seketika saat pengumuman RDG BI.
 
 ## Struktur
 
@@ -54,6 +63,8 @@ src/main.js             render grafik (ECharts) & interaksi
 src/data.js             pemuatan data, format angka, kalender pasaran
 src/insights.js         generator wawasan otomatis
 scripts/sync-bps.mjs    penarik data Web API BPS
+lib/bi-rate.mjs         pengambil BI Rate bulanan (dipakai API, dev server, sync)
+api/bi-rate.js          fungsi serverless Vercel GET /api/bi-rate
 config/indicators.json  daftar indikator & aturan pemilihan
 public/data/            data JSON yang dibaca dashboard
 ```

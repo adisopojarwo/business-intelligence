@@ -28,6 +28,7 @@
         <a href="#peta"><svg viewBox="0 0 24 24"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/></svg>Peta Wilayah</a>
         <a href="#paradoks"><svg viewBox="0 0 24 24"><path d="M4 20V4M4 20h16M8 15l3-4 3 2 5-6"/></svg>Paradoks Jogja</a>
         <a href="#ekonomi"><svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg>Ekonomi &amp; Kerja</a>
+        <a href="#suku-bunga"><svg viewBox="0 0 24 24"><path d="M19 5 5 19M7.5 9a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM16.5 18a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z"/></svg>Suku Bunga</a>
         <a href="#kependudukan"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/></svg>Kependudukan</a>
         <a href="#alat"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h2M12 11h2M8 15h2M12 15h2M16 11v6"/></svg>Kalkulator Warga</a>
         <a href="#metodologi"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v6M12 7.5v.5"/></svg>Metodologi</a>
@@ -59,6 +60,14 @@
           </button>
         </div>
       </header>
+
+      <!-- PEMBERITAHUAN BI RATE -->
+      <div class="rate-alert" id="rateAlert" role="status" hidden>
+        <span class="ra-icon" id="raIcon"></span>
+        <p id="raText"></p>
+        <a href="#suku-bunga" class="ra-link">Lihat detail</a>
+        <button type="button" class="ra-close" id="raClose" aria-label="Tutup pemberitahuan"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </div>
 
       <!-- HERO -->
       <section class="hero" id="ringkasan">
@@ -199,6 +208,57 @@
         </article>
       </section>
 
+      <!-- SUKU BUNGA -->
+      <section class="grid g-2-1" id="suku-bunga">
+        <article class="card">
+          <div class="card-head">
+            <div>
+              <h3>BI Rate: Suku Bunga Acuan</h3>
+              <p>Bulanan, ditetapkan Bank Indonesia · data via API BPS</p>
+            </div>
+            <div class="head-actions">
+              <div class="seg" id="biRange" role="tablist" aria-label="Rentang waktu">
+                <button role="tab" data-r="12">1 th</button>
+                <button role="tab" data-r="36" aria-selected="true">3 th</button>
+                <button role="tab" data-r="0">Semua</button>
+              </div>
+              <button class="ghost-btn" data-table="biRate">Lihat tabel</button>
+            </div>
+          </div>
+          <div class="chart" id="chBiRate" style="height:330px"></div>
+          <p class="footnote" id="biFresh"></p>
+          <div class="bi-explain">
+            <div><h4>Apa itu BI Rate?</h4><p>Suku bunga kebijakan yang ditetapkan Bank Indonesia dalam Rapat Dewan Gubernur (RDG), umumnya setiap bulan. Angka ini menjadi acuan bunga simpanan dan kredit perbankan.</p></div>
+            <div><h4>Naik</h4><p>Biasanya untuk meredam inflasi dan menjaga nilai tukar rupiah. Cicilan kredit berbunga mengambang cenderung ikut naik.</p></div>
+            <div><h4>Turun</h4><p>Biasanya untuk mendorong kredit, konsumsi, dan pertumbuhan ekonomi. Bunga deposito cenderung ikut turun.</p></div>
+          </div>
+        </article>
+
+        <article class="card bi-status">
+          <div class="card-head">
+            <div>
+              <h3>Status Terkini</h3>
+              <p id="biAsOf">Memuat…</p>
+            </div>
+            <span class="live" id="biLive"><i></i>Memantau</span>
+          </div>
+          <div class="bi-hero">
+            <div class="bi-val" id="biValue">–</div>
+            <span class="delta flat" id="biDelta">–</span>
+          </div>
+          <dl class="bi-stats" id="biStats"></dl>
+          <div class="bi-sim">
+            <h4>Dampak ke cicilan kredit</h4>
+            <div class="bi-sim-form">
+              <label>Pinjaman (Rp)<input id="simLoan" type="text" inputmode="numeric" value="300.000.000" /></label>
+              <label>Tenor (tahun)<input id="simTenor" type="number" min="1" max="30" value="15" /></label>
+              <label>Bunga saat ini (%)<input id="simRate" type="number" min="1" max="30" step="0.25" value="9" /></label>
+            </div>
+            <p class="bi-sim-out" id="simOut" aria-live="polite"></p>
+          </div>
+        </article>
+      </section>
+
       <!-- KEPENDUDUKAN -->
       <section class="grid g-2-1" id="kependudukan">
         <article class="card">
@@ -275,6 +335,7 @@
             <h4>Sumber data</h4>
             <p id="methodSource"></p>
             <p>Seluruh angka berasal dari Web API BPS (<code>webapi.bps.go.id</code>), domain <b>3400</b> (Provinsi D.I. Yogyakarta) dan <b>0000</b> (Nasional) sebagai pembanding. Kunci API hanya dipakai skrip sinkronisasi, tidak pernah dikirim ke browser.</p>
+            <p><b>BI Rate</b>: tabel bulanan BPS (domain 0000, variabel 379). Di situs Vercel, dashboard mengambilnya langsung lewat fungsi <code>/api/bi-rate</code> (cache 1 jam) dan memakai data sinkronisasi harian sebagai cadangan. Perubahan baru terdeteksi setelah BPS memperbarui tabelnya.</p>
             <p>Batas kabupaten/kota pada peta: <b>GADM</b> (gadm.org) melalui repositori <code>rifani/geojson-political-indonesia</code>, disederhanakan. Garis batas bersifat ilustratif, bukan batas resmi.</p>
           </div>
           <div>
