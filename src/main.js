@@ -1,7 +1,7 @@
 import './styles.css';
 import * as echarts from 'echarts/core';
-import { LineChart, BarChart, ScatterChart, CustomChart } from 'echarts/charts';
-import { GridComponent, TooltipComponent, LegendComponent, MarkLineComponent, MarkPointComponent } from 'echarts/components';
+import { LineChart, BarChart, ScatterChart, CustomChart, MapChart } from 'echarts/charts';
+import { GridComponent, TooltipComponent, LegendComponent, MarkLineComponent, MarkPointComponent, GraphicComponent } from 'echarts/components';
 import { SVGRenderer } from 'echarts/renderers';
 import {
   DIY, NAS, REGIONS, NAMES, loadData, points, latest, valueAt, commonLatestYear, commonFirstYear,
@@ -9,7 +9,7 @@ import {
 } from './data.js';
 import { buildInsights, ICONS } from './insights.js';
 
-echarts.use([LineChart, BarChart, ScatterChart, CustomChart, GridComponent, TooltipComponent, LegendComponent, MarkLineComponent, MarkPointComponent, SVGRenderer]);
+echarts.use([LineChart, BarChart, ScatterChart, CustomChart, MapChart, GraphicComponent, GridComponent, TooltipComponent, LegendComponent, MarkLineComponent, MarkPointComponent, SVGRenderer]);
 
 const $ = (s) => document.querySelector(s);
 const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
@@ -18,13 +18,13 @@ const charts = {};
 
 // ===================================================== theme
 function initTheme() {
-  const saved = localStorage.getItem('jd-theme');
+  const saved = localStorage.getItem('nj-theme') ?? localStorage.getItem('jd-theme');
   const prefersDark = matchMedia('(prefers-color-scheme: dark)').matches;
   document.documentElement.dataset.theme = saved ?? (prefersDark ? 'dark' : 'light');
   $('#themeBtn').addEventListener('click', () => {
     const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
     document.documentElement.dataset.theme = next;
-    localStorage.setItem('jd-theme', next);
+    localStorage.setItem('nj-theme', next);
     renderAll();
   });
 }
@@ -271,7 +271,7 @@ function renderIKW(ikw) {
   $('#ikwList').querySelectorAll('.ikw-row').forEach((el) => el.addEventListener('click', () => setSel(el.dataset.code)));
 }
 
-// ===================================================== tile map
+// ===================================================== peta wilayah (choropleth)
 const MAP_METRICS = [
   { id: 'ikw', label: 'Skor IKW', unit: '', dec: 0 },
   { id: 'poverty', label: 'Kemiskinan', unit: '%', dec: 2 },
@@ -281,9 +281,20 @@ const MAP_METRICS = [
 ];
 const RAMP_LIGHT = ['#e4ebf5', '#c3d3ea', '#98b5dc', '#6a92c8', '#4471ad', '#2a5590', '#1a3c6a'];
 const RAMP_DARK = ['#26314a', '#2d4166', '#355486', '#4068a6', '#5181c4', '#73a0dc', '#a3c3ee'];
+const MAP_SHORT = { '3401': 'Kulon Progo', '3402': 'Bantul', '3403': 'Gunungkidul', '3404': 'Sleman', '3471': 'Kota Yk' };
+function registerGeo(geo) {
+  state.geo = geo;
+  echarts.registerMap('diy-all', geo);
+  echarts.registerMap('diy-only', { ...geo, features: geo.features.filter((f) => f.properties.diy) });
+  // batas tampilan = kotak pembatas 5 kabupaten/kota DIY (+ sedikit margin)
+  let x0 = 180, x1 = -180, y0 = 90, y1 = -90;
+  const walk = (c) => (typeof c[0] === 'number' ? ((x0 = Math.min(x0, c[0])), (x1 = Math.max(x1, c[0])), (y0 = Math.min(y0, c[1])), (y1 = Math.max(y1, c[1]))) : c.forEach(walk));
+  geo.features.filter((f) => f.properties.diy).forEach((f) => walk(f.geometry.coordinates));
+  state.geoBounds = [[x0 - 0.04, y1 + 0.03], [x1 + 0.04, y0 - 0.03]];
+}
 function renderMap(ikw) {
   const I = state.data.indicators;
-  const avail = MAP_METRICS.filter((m) => m.id === 'ikw' ? ikw.length : commonLatestYear(I[m.id]));
+  const avail = MAP_METRICS.filter((m) => (m.id === 'ikw' ? ikw.length : commonLatestYear(I[m.id])));
   if (!avail.find((m) => m.id === state.mapMetric)) state.mapMetric = avail[0]?.id;
   $('#mapMetric').innerHTML = avail.map((m) => `<button role="tab" aria-selected="${m.id === state.mapMetric}" data-m="${m.id}">${m.label}</button>`).join('');
   $('#mapMetric').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { state.mapMetric = b.dataset.m; renderMap(ikw); }));
@@ -297,19 +308,55 @@ function renderMap(ikw) {
   const ramp = dark ? RAMP_DARK : RAMP_LIGHT;
   const better = m.id === 'ikw' || I[m.id]?.direction !== 'lower' ? -1 : 1;
   const ranked = [...vals].sort((a, b) => better * (a.v - b.v));
-  $('#tileMap').innerHTML = vals.map(({ r, v }) => {
-    const step = max === min ? 3 : Math.round(((v - min) / (max - min)) * (ramp.length - 1));
-    const onDark = dark ? step < 4 : step >= 4;
-    return `<div class="tile ${state.sel === r.code ? 'sel' : ''}" data-code="${r.code}" style="grid-area:${r.area};background:${ramp[step]};color:${onDark ? '#fffaf0' : '#14253f'}">
-      <span class="rk">#${ranked.findIndex((x) => x.r.code === r.code) + 1}</span>
-      <span class="tn">${r.name}</span>
-      <span class="tv">${fmt(v, m.dec)}<small>${m.unit}</small></span>
-    </div>`;
-  }).join('');
-  $('#tileMap').querySelectorAll('.tile').forEach((el) => el.addEventListener('click', () => setSel(el.dataset.code)));
   $('#rampLegend').innerHTML = `<span>${fmt(min, m.dec)}${m.unit}</span><span class="bar" style="background:linear-gradient(90deg, ${ramp.join(',')})"></span><span>${fmt(max, m.dec)}${m.unit}</span><span style="margin-left:6px">${year ? `· ${year}` : '· gabungan'} · #1 = terbaik</span>`;
-}
 
+  if (!state.geo) { $('#chMap').innerHTML = '<p class="footnote" style="padding:20px">Data batas wilayah gagal dimuat.</p>'; return; }
+  const t = T();
+  const showLabels = $('#optLabels').checked;
+  const showNb = $('#optNeighbors').checked;
+  const data = state.geo.features.filter((f) => f.properties.diy || showNb).map((f) => {
+    const pr = f.properties;
+    if (!pr.diy) {
+      return { name: pr.name, value: null, itemStyle: { areaColor: dark ? '#252c3c' : '#ebe3d4', borderColor: dark ? '#323a4f' : '#d9ceba', borderWidth: 0.8 },
+        label: { show: true, formatter: pr.name, color: t.ink3, fontSize: 10, fontFamily: t.font }, emphasis: { disabled: true }, select: { disabled: true }, tooltip: { show: false } };
+    }
+    const x = vals.find((y) => y.r.code === pr.code);
+    const step = max === min ? 3 : Math.round(((x.v - min) / (max - min)) * (ramp.length - 1));
+    const onDark = dark ? step < 4 : step >= 4;
+    const ink = onDark ? '#fffaf0' : '#14253f';
+    const sel = state.sel === pr.code;
+    const rank = ranked.findIndex((y) => y.r.code === pr.code) + 1;
+    return {
+      name: pr.name, code: pr.code, value: x.v, rank,
+      itemStyle: { areaColor: ramp[step], borderColor: sel ? t.emas : t.surface, borderWidth: sel ? 3 : 1.5, opacity: state.sel && !sel ? 0.55 : 1 },
+      label: {
+        show: true, color: ink, fontFamily: t.font,
+        formatter: showLabels ? `{n|${MAP_SHORT[pr.code]}}\n{v|${fmt(x.v, m.dec)}${m.unit}}` : `{n|${MAP_SHORT[pr.code]}}`,
+        rich: { n: { fontSize: 11.5, fontWeight: 700, color: ink, fontFamily: t.font, lineHeight: 16 }, v: { fontSize: 15, fontWeight: 800, color: ink, fontFamily: t.font, lineHeight: 20 } },
+        // Kota Yogyakarta terlalu kecil untuk label di dalam: tampilkan sebagai "callout" di sisi timur
+        ...(pr.code === '3471' ? { offset: [74, 10], backgroundColor: t.surface, borderColor: t.emas, borderWidth: 1, borderRadius: 8, padding: [4, 8], color: t.ink,
+          rich: { n: { fontSize: 11, fontWeight: 700, color: t.ink, fontFamily: t.font, lineHeight: 15 }, v: { fontSize: 13, fontWeight: 800, color: t.ink, fontFamily: t.font, lineHeight: 17 } } } : {}),
+      },
+      emphasis: { itemStyle: { areaColor: ramp[step], borderColor: t.emas, borderWidth: 2.5 }, label: { color: ink } },
+      select: { disabled: true },
+    };
+  });
+  const c = chart('chMap');
+  c.setOption({
+    animationDurationUpdate: 500,
+    tooltip: {
+      ...tooltipBase(t), trigger: 'item',
+      formatter: (p) => (p.data?.code ? `<div class="ec-tip"><div class="t">${p.name}</div>${tipRow(ramp[5], m.label + (year ? ` ${year}` : ''), `${fmt(p.value, m.dec)}${m.unit}`)}${tipRow('transparent', 'Peringkat', `#${p.data.rank} dari 5`)}</div>` : ''),
+    },
+    graphic: [{ type: 'text', left: 44, bottom: 74, style: { text: 'Samudra Hindia', fill: t.ink3, font: `italic 600 12px ${t.font}` } }],
+    series: [{
+      type: 'map', map: showNb ? 'diy-all' : 'diy-only', roam: true, scaleLimit: { min: 0.7, max: 8 },
+      aspectScale: 0.99, boundingCoords: state.geoBounds, left: 12, right: 12, top: 16, bottom: 52,
+      data, selectedMode: false, labelLayout: { hideOverlap: false },
+    }],
+  });
+  c.off('click'); c.on('click', (p) => p.data?.code && setSel(p.data.code));
+}
 // ===================================================== paradox scatter
 function renderParadox() {
   const t = T();
@@ -667,8 +714,14 @@ async function boot() {
     $('#heroLead').textContent = 'Data gagal dimuat. Pastikan public/data/sample.json atau bps-diy.json tersedia.';
     return;
   }
+  try {
+    const res = await fetch(`${import.meta.env.BASE_URL}geo/diy.json`);
+    if (res.ok) registerGeo(await res.json());
+  } catch { /* peta tetap kosong dengan pesan */ }
   initRegionSelect();
   initNav();
+  ['#optLabels', '#optNeighbors'].forEach((id) => $(id).addEventListener('change', () => renderMap(computeIKW())));
+  $('#mapReset').addEventListener('click', () => renderMap(computeIKW()));
   initHousehold();
   initVersus();
   renderAll();

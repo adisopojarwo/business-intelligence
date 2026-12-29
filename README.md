@@ -1,4 +1,4 @@
-# JogjaData — Dashboard Statistik D.I. Yogyakarta
+# Niti Jogja — Dashboard Statistik D.I. Yogyakarta
 
 Dashboard statistik Daerah Istimewa Yogyakarta berbasis **Web API BPS**. Tema visual "Sogan & Nila" diambil dari warna batik klasik Yogyakarta (nila, sogan, gading, emas prada), dengan motif **kawung** di sidebar dan **parang** di banner. Tersedia mode terang dan mode malam.
 
@@ -10,7 +10,7 @@ Dashboard statistik Daerah Istimewa Yogyakarta berbasis **Web API BPS**. Tema vi
 | Indikator utama | Kemiskinan, IPM, TPT, dan Gini, masing-masing dengan sparkline, perubahan tahunan (membaik/memburuk), dan angka nasional | Arah tiap indikator terlihat sekilas |
 | Kemiskinan & target | Tren DIY vs nasional, proyeksi linier, dan **simulator target** (geser target dan tahun) | Menjawab pertanyaan "dengan laju sekarang, apakah target tercapai?" |
 | Wawasan otomatis | Narasi yang dibuat dari data, misalnya kesenjangan dengan nasional, wilayah terbaik/terlambat, dan proyeksi | Pembaca awam langsung mendapat insight |
-| Peta petak wilayah | Tile map 5 kabupaten/kota sesuai letak geografis, dengan pilihan indikator | Melihat di mana masalah terkonsentrasi |
+| Peta wilayah | Peta choropleth batas kabupaten/kota DIY dengan lapisan IKW, kemiskinan, IPM, TPT, PDRB/kapita; opsi label nilai, wilayah sekitar (Jawa Tengah), zoom/geser, klik untuk menyorot | Melihat di mana masalah terkonsentrasi |
 | **Indeks Kesejahteraan Wilayah** | Skor gabungan IPM, kemiskinan, TPT, dan PDRB/kapita (min–maks, bobot sama) | Satu angka untuk membandingkan wilayah |
 | **Paradoks Jogja** | Scatter IPM vs kemiskinan (ukuran gelembung = jumlah penduduk) dan Gini DIY vs nasional | Menunjukkan bahwa IPM tinggi tidak berarti merata |
 | Ekonomi & kerja | Pertumbuhan PDRB (termasuk kontraksi 2020) dan TPT per wilayah dengan garis acuan DIY dan nasional | Pemulihan ekonomi dan pasar kerja |
@@ -39,6 +39,11 @@ npm run dev               # buka http://localhost:5173
 - Kunci API **hanya dipakai di Node**, tidak pernah dikirim ke browser.
 - Jika variabel yang dipilih otomatis kurang tepat, jalankan `npm run sync:catalog`, buka `data/bps-catalog.json`, lalu isi `varId` / `nationalVarId` di `config/indicators.json`.
 - `.github/workflows/sync-bps.yml` menyinkronkan data otomatis setiap bulan. Tambahkan secret repo `BPS_API_KEY` agar workflow ini berjalan.
+
+## Aset
+
+- **Logo**: emblem Kraton Ngayogyakarta Hadiningrat (`public/brand/emblem-kraton.svg`), berlatar transparan. Emblem ini adalah lambang resmi Kasultanan; pastikan penggunaannya sesuai ketentuan yang berlaku untuk keperluan Anda.
+- **Batas wilayah peta**: `public/geo/diy.json`, diekstrak dari GADM (gadm.org) via `github.com/rifani/geojson-political-indonesia`. Lisensi GADM membolehkan pemakaian akademik/non-komersial; untuk pemakaian komersial perlu izin GADM.
 
 ## Struktur
 

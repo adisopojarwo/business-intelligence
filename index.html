@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Jogja Data — Dashboard Statistik D.I. Yogyakarta</title>
+  <title>Niti Jogja — Dashboard Statistik D.I. Yogyakarta</title>
   <meta name="description" content="Dashboard statistik Daerah Istimewa Yogyakarta berbasis data resmi BPS: kemiskinan, IPM, ketenagakerjaan, ketimpangan, dan ekonomi." />
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%231d3557'/%3E%3Cg fill='%23d4a94f'%3E%3Cellipse cx='20' cy='11' rx='5' ry='8'/%3E%3Cellipse cx='20' cy='29' rx='5' ry='8'/%3E%3Cellipse cx='11' cy='20' rx='8' ry='5'/%3E%3Cellipse cx='29' cy='20' rx='8' ry='5'/%3E%3C/g%3E%3C/svg%3E" />
+  <link rel="icon" type="image/svg+xml" href="./brand/emblem-kraton.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -15,11 +15,9 @@
     <!-- ============ SIDEBAR ============ -->
     <aside class="sidebar" id="sidebar">
       <div class="brand">
-        <div class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 40 40"><g><ellipse cx="20" cy="11" rx="5" ry="8"/><ellipse cx="20" cy="29" rx="5" ry="8"/><ellipse cx="11" cy="20" rx="8" ry="5"/><ellipse cx="29" cy="20" rx="8" ry="5"/></g><circle cx="20" cy="20" r="2.2"/></svg>
-        </div>
+        <div class="brand-mark"><img src="./brand/emblem-kraton.svg" alt="Emblem Kraton Ngayogyakarta Hadiningrat" width="52" height="51" /></div>
         <div>
-          <div class="brand-name">Jogja<span>Data</span></div>
+          <div class="brand-name">Niti <span>Jogja</span></div>
           <div class="brand-sub">Statistik D.I. Yogyakarta</div>
         </div>
       </div>
@@ -124,12 +122,19 @@
         <article class="card">
           <div class="card-head">
             <div>
-              <h3>Peta Petak Wilayah</h3>
-              <p>Tata letak mengikuti posisi geografis kabupaten/kota</p>
+              <h3>Peta Wilayah D.I. Yogyakarta</h3>
+              <p>Batas kabupaten/kota · klik wilayah untuk menyorot · gulir/cubit untuk zoom</p>
             </div>
-            <div class="seg" id="mapMetric" role="tablist" aria-label="Pilih indikator peta"></div>
+            <div class="seg" id="mapMetric" role="tablist" aria-label="Pilih lapisan indikator"></div>
           </div>
-          <div class="tilemap" id="tileMap"></div>
+          <div class="map-wrap">
+            <div class="chart" id="chMap" style="height:420px"></div>
+            <div class="map-tools" role="group" aria-label="Opsi peta">
+              <label><input type="checkbox" id="optLabels" checked /> Label nilai</label>
+              <label><input type="checkbox" id="optNeighbors" checked /> Wilayah sekitar</label>
+              <button type="button" class="ghost-btn" id="mapReset">Reset zoom</button>
+            </div>
+          </div>
           <div class="ramp-legend" id="rampLegend"></div>
         </article>
 
@@ -270,6 +275,7 @@
             <h4>Sumber data</h4>
             <p id="methodSource"></p>
             <p>Seluruh angka berasal dari Web API BPS (<code>webapi.bps.go.id</code>), domain <b>3400</b> (Provinsi D.I. Yogyakarta) dan <b>0000</b> (Nasional) sebagai pembanding. Kunci API hanya dipakai skrip sinkronisasi, tidak pernah dikirim ke browser.</p>
+            <p>Batas kabupaten/kota pada peta: <b>GADM</b> (gadm.org) melalui repositori <code>rifani/geojson-political-indonesia</code>, disederhanakan. Garis batas bersifat ilustratif, bukan batas resmi.</p>
           </div>
           <div>
             <h4>Indeks Kesejahteraan Wilayah</h4>
@@ -283,7 +289,7 @@
         <ul class="source-list" id="sourceList"></ul>
       </section>
 
-      <footer class="foot">Jogja Data · dibangun di atas data terbuka BPS · Ngayogyakarta Hadiningrat</footer>
+      <footer class="foot">Niti Jogja · dibangun di atas data terbuka BPS · Ngayogyakarta Hadiningrat</footer>
     </main>
   </div>
 
