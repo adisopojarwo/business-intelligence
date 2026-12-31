@@ -2,7 +2,7 @@
   "meta": {
     "source": "bps",
     "domain": "3400",
-    "generatedAt": "2026-12-31T09:04:17.766Z",
+    "generatedAt": "2026-12-31T09:28:52.279Z",
     "note": "Ditarik dari Web API BPS (webapi.bps.go.id)"
   },
   "indicators": {
@@ -898,7 +898,7 @@
         6.25
       ]
     ],
-    "fetchedAt": "2026-12-31T09:05:01.257Z",
+    "fetchedAt": "2026-12-31T09:29:34.395Z",
     "source": {
       "provider": "BPS Web API",
       "domain": "0000",
