@@ -229,6 +229,11 @@ async function main() {
     console.log(`${out.biRate.series.length} bulan, terbaru ${out.biRate.series.at(-1).join(' = ')}%`);
   } catch (e) {
     console.log(`gagal (${e.message})`);
+    // pertahankan data BI Rate dari sinkronisasi sebelumnya
+    try {
+      const prev = JSON.parse(await readFile(path.join(ROOT, 'public/data/bps-diy.json'), 'utf8'));
+      if (prev.biRate?.series?.length) { out.biRate = prev.biRate; console.log('  → memakai data BI Rate sebelumnya'); }
+    } catch { /* belum ada berkas lama */ }
   }
   const ok = Object.values(out.indicators).filter((i) => Object.keys(i.series).length).length;
   if (!ok) {
